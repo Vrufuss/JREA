@@ -1,6 +1,6 @@
 // Keeps the app itself (not the episode data, which app.js caches) available offline.
 // tools/build.mjs rewrites VERSION whenever a shell file changes.
-const VERSION = 'c62dccb5f6e7';
+const VERSION = '2acc4d32725c';
 const PREFIX = 'jrea-shell-';
 const CACHE = PREFIX + VERSION;
 const SHELL = [
@@ -8,9 +8,8 @@ const SHELL = [
   'app.js',
   'styles.css',
   'manifest.webmanifest',
-  'fonts/barlow-condensed-latin-600-normal.woff2',
-  'fonts/barlow-condensed-latin-700-normal.woff2',
-  'fonts/inter-latin-wght-normal.woff2',
+  'fonts/bowlby-one-latin-400-normal.woff2',
+  'fonts/outfit-latin-wght-normal.woff2',
   'icons/icon-180.png',
   'icons/icon-192.png',
 ];

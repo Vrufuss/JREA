@@ -9,21 +9,32 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JREA">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f3f1">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151213">
+<meta name="theme-color" content="#06252b">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="hero" id="hero">
+<svg viewBox="0 0 390 262" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06252b"/><stop offset=".62" stop-color="#17605f"/><stop offset="1" stop-color="#e98a5d"/></linearGradient><linearGradient id="bm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7faaf" stop-opacity=".95"/><stop offset="1" stop-color="#f1f59a" stop-opacity=".3"/></linearGradient></defs>
+ <path d="M0 0h390v230H0Z" fill="url(#sky)"/><g fill="#f1f7e4"><circle cx="24" cy="30" r="2"/><circle cx="62" cy="84" r="1.2"/><circle cx="98" cy="22" r="1.2"/><circle cx="142" cy="60" r="2"/><circle cx="184" cy="18" r="1.2"/><circle cx="352" cy="24" r="1.2"/><circle cx="372" cy="96" r="2"/><circle cx="228" cy="34" r="1.2"/></g>
+ <path d="M0 196c40-30 70-34 104-14 40-34 82-30 120-4 50-26 110-26 166 6v78H0Z" fill="#2a5e5b"/>
+ <path d="M262 92h50l46 142H216Z" fill="url(#bm)"/>
+ <path d="M0 222c70-22 130-14 190-2 70-16 130-14 200 4v38H0Z" fill="#0b3036"/><ellipse cx="287" cy="231" rx="70" ry="9" fill="#f1f59a"/><path d="M0 242c120-10 260-10 390 0v20H0Z" fill="#06252b"/>
+ <g fill="#06252b"><path d="M279 232v-24h16v24Zm-3-26c0-16 22-16 22 0Z"/><path d="M285 206v-7h4v7Z"/></g>
+ <path d="M52 238v-54m0 32H38v-16m14 24h13v-22" fill="none" stroke="#06252b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+ <g class="ship"><g transform="translate(287 80) scale(1.35)"><path d="M-17-5C-16-21 16-21 17-5Z" fill="#ff7d55"/><path d="M-10-9c1-5 5-7 9-7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><path d="M-44 2C-34-9 34-9 44 2 34 13-34 13-44 2Z" fill="#d5e3da"/><path d="M-44 2C-30 8 30 8 44 2 34 13-34 13-44 2Z" fill="#7fa39d"/><g fill="#ff7d55"><circle cx="-26" cy="3" r="2.6"/><circle cx="-9" cy="5" r="2.6"/><circle cx="9" cy="5" r="2.6"/><circle cx="26" cy="3" r="2.6"/></g></g></g>
+</svg>
+<h1>JREA <small>Topic finder</small></h1>
+</div>
 <header><div class="wrap">
-  <h1><b>JRE</b> Topic finder</h1>
   <form class="search" id="f" role="search">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-    <input id="q" type="search" placeholder="Search a topic, guest or idea" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search topics">
+    <input id="q" type="search" placeholder="Search a topic, guest or number" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search topics, guests or episode numbers">
     <button type="button" id="clr" hidden>Clear</button>
   </form>
   <div class="chips" id="chips"></div>
@@ -32,6 +43,7 @@
 <main class="wrap" id="main"><p class="note">Loading episodes…</p></main>
 <nav aria-label="Main">
   <button id="t-find" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Discover</button>
+  <button id="t-all"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11M3 6h3M3 12h3M3 18h3"/></svg>All episodes</button>
   <button id="t-watched"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></svg><span>Watched <span id="wc"></span></span></button>
 </nav>
 <button id="toast" role="status" hidden></button>

@@ -1,15 +1,23 @@
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let D={topics:[],episodes:[]},T={},sel=new Set(),view='find',limit=25,watched={},alt=false,all=false,details='loading';
+let D={topics:[],episodes:[]},T={},sel=new Set(),view='find',limit=25,watched={},alt=false,details='loading',by={},max=0,from=0,opened=new Set();
 const LS='jre-watched-v1';
 try{watched=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(watched))}catch(e){toast('Could not save on this phone. Storage may be full.')}};
 const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 const dur=m=>m?(m>=60?Math.floor(m/60)+' h '+(m%60?m%60+' min':''):m+' min').trim():'';
 const fmtDate=d=>{if(!d)return'';const [y,m]=d.split('-');return new Date(+y,+m-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'})};
-const scored=e=>!e.status;
-const STATUS={'mma':['MMA','This numbered episode is a fight show, so it isn’t scored by topic.'],'no-transcript':['No transcript yet','No topic scores yet, because there’s no transcript to score.'],'unreleased':['Never released','This number was skipped.']};
 const safe=u=>/^https:\/\//.test(u||'')?u:'';
+
+// Unscored episodes carry a status and no topics, so they never enter a ranking.
+const STATUS={
+  mma:{tag:'MMA',text:'This is a fight show, so it isn’t scored by topic.'},
+  'no-transcript':{tag:'No transcript yet',text:'No transcript yet, so it has no topic scores.'},
+  unreleased:{tag:'Never released',text:'This number was never released.'},
+  missing:{tag:'Not added yet',text:'The details of this episode haven’t been added yet.'},
+};
+// Every number up to the newest one can be opened, even before its details are in the data.
+const get=n=>by[n]||{n:+n,guest:'Episode '+n,topics:{},status:'missing',g:'',h:''};
 
 const kids=id=>D.topics.filter(t=>t.parent===id);
 const tops=()=>D.topics.filter(t=>!t.parent);
@@ -28,10 +36,21 @@ function topicMatches(q){
 // Searchable text is normalised once per episode, because doing it on every keystroke is slow on a phone.
 const hay=e=>e.h??=norm([e.guest,e.title,e.summary,...(e.keywords||[]),...(e.sections||[])].join(' '));
 const isGuest=q=>q.length>2&&D.episodes.some(e=>hasWords(e.g,q));
+// "#911" always means the episode; a bare "911" is a topic first.
+function numberSearch(raw){
+  const m=/^(#?)\s*0*(\d+)$/.exec(raw);
+  return m&&+m[2]>0&&+m[2]<=max&&(m[1]||!topicMatches(raw).length)?+m[2]:0;
+}
+function rangeChips(){
+  let h='';
+  for(let k=Math.floor(max/100);k>=0;k--)h+=`<button class="chip" data-from="${Math.min(max,k*100+99)}" aria-pressed="${Math.floor(from/100)===k}">${k?k*100+'s':'1–99'}</button>`;
+  $('chips').innerHTML=h;$('subs').innerHTML='';
+  const on=$('chips').querySelector('[aria-pressed=true]');if(on)$('chips').scrollLeft=on.offsetLeft-$('chips').offsetLeft;
+}
 function chips(){
   const chip=(t,label)=>`<button class="chip" data-t="${esc(t.id)}" aria-pressed="${sel.has(t.id)}">${esc(label||t.label)}</button>`;
   // On the start screen the topic list itself is the picker.
-  const browsing=view==='find'&&!all&&!sel.size&&!$('q').value.trim();
+  const browsing=view==='find'&&!sel.size&&!$('q').value.trim();
   const lit=t=>sel.has(t.id)||kids(t.id).some(k=>sel.has(k.id));
   const list=browsing?[]:tops().sort((a,b)=>lit(b)-lit(a));
   $('chips').innerHTML=list.length?`<button class="chip" data-home>All topics</button>`+list.map(t=>`<button class="chip" data-t="${esc(t.id)}" aria-pressed="${lit(t)}">${esc(t.label)}</button>`).join(''):'';
@@ -41,10 +60,29 @@ function chips(){
 function home(){
   const n=t=>{const c=hits(t);return c+' unwatched'};
   const groups=[...new Set(tops().map(t=>t.group||'More topics'))];
-  return `<h2 class="lead">Pick a topic</h2><p class="note">${D.episodes.filter(scored).length} episodes scored so far.</p><button class="more all" data-all>Browse all ${D.episodes.length} episodes by number</button>`+groups.map(g=>`<h3 class="gh">${esc(g)}</h3><div class="grid">${tops().filter(t=>(t.group||'More topics')===g).map(t=>{
+  return `<p class="note">${D.episodes.filter(e=>!e.status).length} episodes scored so far.</p>`+groups.map(g=>`<h3>${esc(g)}</h3><div class="topics">${tops().filter(t=>(t.group||'More topics')===g).map(t=>{
     const k=kids(t.id);
-    const tile=`<button class="tile${k.length?' big':''}" data-t="${esc(t.id)}"><strong>${esc(t.label)}</strong><small>${n(t)}</small></button>`;
-    return k.length?`<div style="grid-column:1/-1"><div class="grid">${tile}</div><div class="subs">${k.map(x=>`<button class="sub" data-t="${esc(x.id)}">${esc(x.label)}<small>${hits(x)}</small></button>`).join('')}</div></div>`:tile}).join('')}</div>`).join('');
+    return `<button class="topic${k.length?' big':''}" data-t="${esc(t.id)}"><strong>${esc(t.label)}</strong><small>${n(t)}</small></button>`+(k.length?`<div class="subs">${k.map(x=>`<button class="sub" data-t="${esc(x.id)}">${esc(x.label)}<small>${hits(x)}</small></button>`).join('')}</div>`:'')}).join('')}</div>`).join('');
+}
+function saucer(off){
+  const [body,under,glow]=off?['#56807f','#3b6365','#7da09d']:['#d5e3da','#7fa39d','#ff7d55'];
+  return `<g transform="translate(39 20) scale(.8)"><path d="M-17-5C-16-21 16-21 17-5Z" fill="${glow}"/><path d="M-44 2C-34-9 34-9 44 2 34 13-34 13-44 2Z" fill="${body}"/><path d="M-44 2C-30 8 30 8 44 2 34 13-34 13-44 2Z" fill="${under}"/><g fill="${glow}"><circle cx="-26" cy="3" r="2.6"/><circle cx="-9" cy="5" r="2.6"/><circle cx="9" cy="5" r="2.6"/><circle cx="26" cy="3" r="2.6"/></g></g>`;
+}
+// The beam under the saucer reaches further the more an episode is about the chosen topic.
+function beam(e,score){
+  let art,label;
+  if(e.status==='mma'){
+    label='MMA';
+    art='<path d="M27 32h24l16 16v18L51 78H27L11 66V48Z" fill="none" stroke="#ff7d55" stroke-width="3"/><path d="m22 43 34 27M56 43 22 70M39 34v42M13 57h52" stroke="#ff7d55" stroke-width="1.5"/>';
+  }else if(e.status){
+    label='No score';
+    art='<path d="M24 26h30l21 52H3Z" fill="none" stroke="#6b9a9b" stroke-width="2" stroke-dasharray="4 5"/>'+saucer(true);
+  }else{
+    const v=score==null?0:Math.round(Math.min(100,score)),x=21*v/100;
+    label=score==null?'#'+e.n:v+'%';
+    art='<path d="M24 26h30l21 52H3Z" fill="#1e4d54"/>'+(v?`<path d="M24 26h30L${54+x} ${26+52*v/100}H${24-x}Z" fill="#f1f59a"/>`:'')+saucer();
+  }
+  return `<div class="beam"><svg viewBox="0 0 78 82" aria-hidden="true">${art}</svg><b${e.status||score==null?' class="t"':''}>${esc(label)}</b></div>`;
 }
 function card(e,on){
   const score=on.length?on.reduce((s,t)=>s+(e.topics[t]||0),0):null;
@@ -54,14 +92,29 @@ function card(e,on){
   const sp=safe(e.spotify)||'https://open.spotify.com/search/'+encodeURIComponent('Joe Rogan Experience #'+e.n);
   const w=!!watched[e.n];
   return `<article class="ep">
-   <div class="ring${score==null?' none':''}" style="--p:${Math.min(100,score??0)}"><span>${score==null?'#':Math.round(Math.min(100,score))+'%'}</span></div>
+   ${beam(e,score)}
    <div class="num">${['#'+esc(e.n),esc(fmtDate(e.date)),esc(dur(e.duration_min))].filter(Boolean).join(' · ')}</div>
-   <h2 class="guest">${esc(e.guest)}</h2>
-   ${scored(e)?`<p class="sum">${esc(e.summary)}</p>`:`<p class="sum"><b class="tag">${esc((STATUS[e.status]||[e.status])[0])}</b> ${esc((STATUS[e.status]||[])[1]||'')}</p>`}
+   <h2 class="guest">${esc(e.guest||e.title)}</h2>
+   ${e.status?`<p class="flag">${esc((STATUS[e.status]||STATUS.missing).text)}</p>`:''}
+   ${e.summary?`<p class="sum">${esc(e.summary)}</p>`:''}
    ${top.length?`<div class="bars">${top.map(([t,p])=>`<div class="bar${on.includes(t)?' on':''}"><span>${esc(T[t]?.label||t)}</span><i><b style="width:${Math.min(100,+p||0)}%"></b></i><em>${Math.round(+p||0)}%</em></div>`).join('')}</div>`:''}
    ${e.sections?.length?`<details class="in"><summary>Inside this episode</summary><ul>${e.sections.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
-   <div class="acts"><a class="yt" href="${esc(yt)}" target="_blank" rel="noopener">YouTube</a><a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><button data-w="${esc(e.n)}" class="${w?'done':''}" aria-pressed="${w}">${w?'Watched ✓':'Mark watched'}</button></div>
+   ${e.status==='unreleased'?'':`<div class="acts"><a class="yt" href="${esc(yt)}" target="_blank" rel="noopener">YouTube</a><a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><button data-w="${esc(e.n)}" class="${w?'done':''}" aria-pressed="${w}">${w?'Watched ✓':'Mark watched'}</button></div>`}
   </article>`;
+}
+function row(n){
+  const e=get(n);if(opened.has(n))return card(e,[]);
+  const top=Object.entries(e.topics).sort((a,b)=>b[1]-a[1])[0];
+  const mma=e.status==='mma';
+  const side=watched[n]&&!mma?'Watched ✓':e.status?(STATUS[e.status]||STATUS.missing).tag:top?`${T[top[0]]?.label||top[0]} ${Math.round(top[1])}%`:'';
+  return `<button class="row${e.status?' un':''}" data-open="${n}"><span>#${n}</span><strong>${esc(e.guest||e.title)}${watched[n]&&mma?' ✓':''}</strong><em${mma?' class="mma"':''}>${esc(side)}</em></button>`;
+}
+function allEpisodes(){
+  const lo=Math.max(1,from-49);let h=`<h2 class="lead">All episodes</h2><p class="note">Every number from #1 to #${max}. Tap one to open it.</p>`;
+  if(from<max)h+=`<button class="more up" data-from="${Math.min(max,from+50)}">Newer episodes</button>`;
+  for(let n=from;n>=lo;n--)h+=row(n);
+  if(lo>1)h+=`<button class="more" data-from="${lo-1}">Older episodes</button>`;
+  return h;
 }
 // iPhone Safari only: a home screen app keeps its own storage, so ticks made in a Safari tab don't follow it.
 const TIP='jrea-tip-hidden';
@@ -75,23 +128,19 @@ function backup(){
 }
 function render(){
   $('wc').textContent=Object.keys(watched).length?'('+Object.keys(watched).length+')':'';
-  for(const v of['find','watched'])view===v?$('t-'+v).setAttribute('aria-current','page'):$('t-'+v).removeAttribute('aria-current');
-  chips();
-  const q=$('q').value.trim();$('clr').hidden=!q&&!sel.size;
+  for(const v of['find','all','watched'])view===v?$('t-'+v).setAttribute('aria-current','page'):$('t-'+v).removeAttribute('aria-current');
+  view==='all'?rangeChips():chips();
+  const q=$('q').value.trim();$('clr').hidden=view!=='find'||(!q&&!sel.size);
+  $('hero').hidden=view!=='find'||!!q||!!sel.size;
   const m=$('main');let h=tip();
   if(view==='watched'){
-    const ws=D.episodes.filter(e=>watched[e.n]).sort((a,b)=>(watched[b.n].at||0)-(watched[a.n].at||0));
+    const ws=Object.keys(watched).map(get).sort((a,b)=>(watched[b.n].at||0)-(watched[a.n].at||0));
     h+=`<h2 class="lead">Watched</h2>`+(ws.length?ws.map(e=>card(e,[...sel])).join(''):'<p class="empty">Nothing ticked yet. Tap “Mark watched” on an episode and it moves here.</p>')+backup();
     m.innerHTML=h;return;
   }
-  if(all||/^#?\s*\d{1,4}$/.test(q)){
-    // Browsing by number and looking up a number show every episode, watched or not.
-    const n=+q.replace(/\D/g,''),list=q?D.episodes.filter(e=>e.n===n):[...D.episodes].sort((a,b)=>b.n-a.n);
-    h+=`<h2 class="lead">${q?'Episode #'+n:'All episodes'}</h2>`+(q?'':`<p class="note">Every numbered episode, newest first. ${D.episodes.filter(e=>!scored(e)).length} have no topic scores yet and say why.</p>`);
-    h+=list.length?list.slice(0,limit).map(e=>card(e,[])).join(''):'<p class="empty">There’s no episode with that number yet.</p>';
-    if(list.length>limit)h+='<button class="more" id="more">Show more</button>';
-    m.innerHTML=h;return;
-  }
+  if(view==='all'){m.innerHTML=h+allEpisodes();return}
+  const num=numberSearch(q);
+  if(num){m.innerHTML=h+`<h2 class="lead">Episode #${num}</h2>`+card(get(num),[...sel]);return}
   let on=[...sel];const found=q?topicMatches(q):[],nq=norm(q);
   // A guest's name searches episodes first; `alt` flips to the other reading.
   const plain=!nq.includes(' ')&&found.some(t=>[t.label,...(t.aliases||[])].some(a=>norm(a)===nq)),guestFirst=!plain&&isGuest(nq);
@@ -122,7 +171,7 @@ function toggleTopic(id){
   const p=T[id]?.parent;
   if(sel.has(id)){sel.delete(id);if(p&&!kids(p).some(k=>sel.has(k.id)))sel.add(p)}
   else{sel.add(id);if(p)sel.delete(p);else kids(id).forEach(k=>sel.delete(k.id))}
-  limit=25;all=false;view='find';render();$('chips').scrollLeft=$('subs').scrollLeft=0;scrollTo({top:0})}
+  limit=25;view='find';render();$('chips').scrollLeft=$('subs').scrollLeft=0;scrollTo({top:0})}
 function toggleWatched(n){
   n=String(n);
   if(watched[n])delete watched[n];
@@ -130,9 +179,10 @@ function toggleWatched(n){
   saveLocal();render();
 }
 document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(o){opened.add(+o.dataset.open);return render()}
+  const f=e.target.closest('[data-from]');if(f){from=+f.dataset.from;opened.clear();render();return scrollTo({top:0})}
   const t=e.target.closest('[data-t]');if(t)return toggleTopic(t.dataset.t);
-  if(e.target.closest('[data-home]')){$('q').value='';sel.clear();alt=all=false;limit=25;view='find';render();return scrollTo({top:0})}
-  if(e.target.closest('[data-all]')){all=true;limit=25;render();return scrollTo({top:0})}
+  if(e.target.closest('[data-home]')){$('q').value='';sel.clear();alt=false;view='find';render();return scrollTo({top:0})}
   if(e.target.closest('[data-alt]')){alt=!alt;limit=25;return render()}
   const w=e.target.closest('[data-w]');if(w)return toggleWatched(w.dataset.w);
   if(e.target.closest('[data-tip]')){try{localStorage.setItem(TIP,'1')}catch(e){}return render()}
@@ -142,11 +192,14 @@ document.addEventListener('click',e=>{
   if(e.target.id==='more'){limit+=25;render()}
 });
 $('f').addEventListener('submit',e=>{e.preventDefault();$('q').blur()});
-let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{limit=25;alt=all=false;view='find';render()},150)});
-$('clr').addEventListener('click',()=>{$('q').value='';sel.clear();alt=all=false;limit=25;render()});
-$('t-find').addEventListener('click',()=>{view='find';history.replaceState(null,'','./');render();scrollTo({top:0})});
-$('t-watched').addEventListener('click',()=>{view='watched';history.replaceState(null,'','#watched');render();scrollTo({top:0})});
-if(location.hash==='#watched')view='watched';
+let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{limit=25;alt=false;view='find';render()},150)});
+$('clr').addEventListener('click',()=>{$('q').value='';sel.clear();alt=false;render()});
+// Tapping Discover while already there goes back to the topic list.
+$('t-find').addEventListener('click',()=>{if(view==='find'){$('q').value='';sel.clear();alt=false}show('find')});
+$('t-all').addEventListener('click',()=>show('all'));
+$('t-watched').addEventListener('click',()=>show('watched'));
+function show(v){view=v;history.replaceState(null,'',v==='find'?'./':'#'+v);render();scrollTo({top:0})}
+if(['#all','#watched'].includes(location.hash))view=location.hash.slice(1);
 
 let toastTmr;
 function toast(text,action){
@@ -200,8 +253,8 @@ async function load(){
   $('main').innerHTML='<p class="note">Loading episodes…</p>';
   try{
     const d=await getData('core');
-    d.episodes.forEach(e=>{e.g=norm(e.guest)});
-    D=d;T=Object.fromEntries(d.topics.map(t=>[t.id,t]));render();
+    d.episodes.forEach(e=>{e.g=norm(e.guest);e.topics??={};by[e.n]=e;max=Math.max(max,+e.n)});
+    D=d;from=max;T=Object.fromEntries(d.topics.map(t=>[t.id,t]));render();
   }catch(e){
     console.error(e);
     $('main').innerHTML='<p class="empty">Could not load the episode list. Check your connection.</p><button class="more" data-retry>Try again</button>';return;
@@ -216,7 +269,7 @@ async function loadDetails(){
     details='ready';
   }catch(e){console.error(e);details='failed'}
   // The start screen shows none of this, so leave it alone there.
-  if(view==='watched'||sel.size||$('q').value.trim())render();
+  if(view!=='find'||sel.size||$('q').value.trim())render();
 }
 load();
 addEventListener('online',()=>{if(!D.episodes.length)load();else if(details==='failed')loadDetails()});
