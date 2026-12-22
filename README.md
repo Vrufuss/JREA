@@ -4,7 +4,7 @@ A web app for iPhone that finds Joe Rogan Experience episodes by how much of the
 
 ## Install on iPhone
 
-1. Open the app's web address in Safari.
+1. Open https://vrufuss.github.io/JREA/ in Safari.
 2. Tap Share, then **Add to Home Screen**.
 3. Open JREA from the new icon. After the first load it also works offline.
 
