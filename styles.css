@@ -8,7 +8,7 @@ body{margin:0;font:16px/1.45 var(--body);color:var(--ink);background:var(--bg);-
 .wrap{max-width:720px;margin:0 auto}
 .hero{position:relative;overflow:hidden;padding-top:env(safe-area-inset-top)}
 .hero svg{display:block;width:100%;height:min(67.2vw,300px)}
-@media(orientation:landscape) and (max-height:500px){.hero svg{height:46vh}h1{font-size:40px}}
+@media(orientation:landscape) and (max-height:500px){.hero svg{height:46vh}h1{font-size:40px}.cactus{display:none}}
 h1{position:absolute;left:max(var(--l),calc(50% - 344px));top:calc(env(safe-area-inset-top) + 27%);margin:0;font:400 50px/1 "Bowlby One",sans-serif;color:#f1f59a}
 h1 small{display:block;font:600 18px/1.6 var(--body);color:var(--ink)}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) var(--r) 10px var(--l)}
