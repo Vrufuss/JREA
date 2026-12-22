@@ -1,12 +1,14 @@
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let D={topics:[],episodes:[]},T={},sel=new Set(),view='find',limit=25,watched={},alt=false,details='loading';
+let D={topics:[],episodes:[]},T={},sel=new Set(),view='find',limit=25,watched={},alt=false,all=false,details='loading';
 const LS='jre-watched-v1';
 try{watched=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(watched))}catch(e){toast('Could not save on this phone. Storage may be full.')}};
 const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 const dur=m=>m?(m>=60?Math.floor(m/60)+' h '+(m%60?m%60+' min':''):m+' min').trim():'';
 const fmtDate=d=>{if(!d)return'';const [y,m]=d.split('-');return new Date(+y,+m-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'})};
+const scored=e=>!e.status;
+const STATUS={'mma':['MMA','This numbered episode is a fight show, so it isn’t scored by topic.'],'no-transcript':['No transcript yet','No topic scores yet, because there’s no transcript to score.'],'unreleased':['Never released','This number was skipped.']};
 const safe=u=>/^https:\/\//.test(u||'')?u:'';
 
 const kids=id=>D.topics.filter(t=>t.parent===id);
@@ -29,7 +31,7 @@ const isGuest=q=>q.length>2&&D.episodes.some(e=>hasWords(e.g,q));
 function chips(){
   const chip=(t,label)=>`<button class="chip" data-t="${esc(t.id)}" aria-pressed="${sel.has(t.id)}">${esc(label||t.label)}</button>`;
   // On the start screen the topic list itself is the picker.
-  const browsing=view==='find'&&!sel.size&&!$('q').value.trim();
+  const browsing=view==='find'&&!all&&!sel.size&&!$('q').value.trim();
   const lit=t=>sel.has(t.id)||kids(t.id).some(k=>sel.has(k.id));
   const list=browsing?[]:tops().sort((a,b)=>lit(b)-lit(a));
   $('chips').innerHTML=list.length?`<button class="chip" data-home>All topics</button>`+list.map(t=>`<button class="chip" data-t="${esc(t.id)}" aria-pressed="${lit(t)}">${esc(t.label)}</button>`).join(''):'';
@@ -39,7 +41,7 @@ function chips(){
 function home(){
   const n=t=>{const c=hits(t);return c+' unwatched'};
   const groups=[...new Set(tops().map(t=>t.group||'More topics'))];
-  return `<h2 class="lead">Pick a topic</h2><p class="note">${D.episodes.length} episodes scored so far.</p>`+groups.map(g=>`<h3 class="gh">${esc(g)}</h3><div class="grid">${tops().filter(t=>(t.group||'More topics')===g).map(t=>{
+  return `<h2 class="lead">Pick a topic</h2><p class="note">${D.episodes.filter(scored).length} episodes scored so far.</p><button class="more all" data-all>Browse all ${D.episodes.length} episodes by number</button>`+groups.map(g=>`<h3 class="gh">${esc(g)}</h3><div class="grid">${tops().filter(t=>(t.group||'More topics')===g).map(t=>{
     const k=kids(t.id);
     const tile=`<button class="tile${k.length?' big':''}" data-t="${esc(t.id)}"><strong>${esc(t.label)}</strong><small>${n(t)}</small></button>`;
     return k.length?`<div style="grid-column:1/-1"><div class="grid">${tile}</div><div class="subs">${k.map(x=>`<button class="sub" data-t="${esc(x.id)}">${esc(x.label)}<small>${hits(x)}</small></button>`).join('')}</div></div>`:tile}).join('')}</div>`).join('');
@@ -55,8 +57,8 @@ function card(e,on){
    <div class="ring${score==null?' none':''}" style="--p:${Math.min(100,score??0)}"><span>${score==null?'#':Math.round(Math.min(100,score))+'%'}</span></div>
    <div class="num">${['#'+esc(e.n),esc(fmtDate(e.date)),esc(dur(e.duration_min))].filter(Boolean).join(' · ')}</div>
    <h2 class="guest">${esc(e.guest)}</h2>
-   <p class="sum">${esc(e.summary)}</p>
-   <div class="bars">${top.map(([t,p])=>`<div class="bar${on.includes(t)?' on':''}"><span>${esc(T[t]?.label||t)}</span><i><b style="width:${Math.min(100,+p||0)}%"></b></i><em>${Math.round(+p||0)}%</em></div>`).join('')}</div>
+   ${scored(e)?`<p class="sum">${esc(e.summary)}</p>`:`<p class="sum"><b class="tag">${esc((STATUS[e.status]||[e.status])[0])}</b> ${esc((STATUS[e.status]||[])[1]||'')}</p>`}
+   ${top.length?`<div class="bars">${top.map(([t,p])=>`<div class="bar${on.includes(t)?' on':''}"><span>${esc(T[t]?.label||t)}</span><i><b style="width:${Math.min(100,+p||0)}%"></b></i><em>${Math.round(+p||0)}%</em></div>`).join('')}</div>`:''}
    ${e.sections?.length?`<details class="in"><summary>Inside this episode</summary><ul>${e.sections.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
    <div class="acts"><a class="yt" href="${esc(yt)}" target="_blank" rel="noopener">YouTube</a><a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><button data-w="${esc(e.n)}" class="${w?'done':''}" aria-pressed="${w}">${w?'Watched ✓':'Mark watched'}</button></div>
   </article>`;
@@ -80,6 +82,14 @@ function render(){
   if(view==='watched'){
     const ws=D.episodes.filter(e=>watched[e.n]).sort((a,b)=>(watched[b.n].at||0)-(watched[a.n].at||0));
     h+=`<h2 class="lead">Watched</h2>`+(ws.length?ws.map(e=>card(e,[...sel])).join(''):'<p class="empty">Nothing ticked yet. Tap “Mark watched” on an episode and it moves here.</p>')+backup();
+    m.innerHTML=h;return;
+  }
+  if(all||/^#?\s*\d{1,4}$/.test(q)){
+    // Browsing by number and looking up a number show every episode, watched or not.
+    const n=+q.replace(/\D/g,''),list=q?D.episodes.filter(e=>e.n===n):[...D.episodes].sort((a,b)=>b.n-a.n);
+    h+=`<h2 class="lead">${q?'Episode #'+n:'All episodes'}</h2>`+(q?'':`<p class="note">Every numbered episode, newest first. ${D.episodes.filter(e=>!scored(e)).length} have no topic scores yet and say why.</p>`);
+    h+=list.length?list.slice(0,limit).map(e=>card(e,[])).join(''):'<p class="empty">There’s no episode with that number yet.</p>';
+    if(list.length>limit)h+='<button class="more" id="more">Show more</button>';
     m.innerHTML=h;return;
   }
   let on=[...sel];const found=q?topicMatches(q):[],nq=norm(q);
@@ -112,7 +122,7 @@ function toggleTopic(id){
   const p=T[id]?.parent;
   if(sel.has(id)){sel.delete(id);if(p&&!kids(p).some(k=>sel.has(k.id)))sel.add(p)}
   else{sel.add(id);if(p)sel.delete(p);else kids(id).forEach(k=>sel.delete(k.id))}
-  limit=25;view='find';render();$('chips').scrollLeft=$('subs').scrollLeft=0;scrollTo({top:0})}
+  limit=25;all=false;view='find';render();$('chips').scrollLeft=$('subs').scrollLeft=0;scrollTo({top:0})}
 function toggleWatched(n){
   n=String(n);
   if(watched[n])delete watched[n];
@@ -121,7 +131,8 @@ function toggleWatched(n){
 }
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-t]');if(t)return toggleTopic(t.dataset.t);
-  if(e.target.closest('[data-home]')){$('q').value='';sel.clear();alt=false;view='find';render();return scrollTo({top:0})}
+  if(e.target.closest('[data-home]')){$('q').value='';sel.clear();alt=all=false;limit=25;view='find';render();return scrollTo({top:0})}
+  if(e.target.closest('[data-all]')){all=true;limit=25;render();return scrollTo({top:0})}
   if(e.target.closest('[data-alt]')){alt=!alt;limit=25;return render()}
   const w=e.target.closest('[data-w]');if(w)return toggleWatched(w.dataset.w);
   if(e.target.closest('[data-tip]')){try{localStorage.setItem(TIP,'1')}catch(e){}return render()}
@@ -131,8 +142,8 @@ document.addEventListener('click',e=>{
   if(e.target.id==='more'){limit+=25;render()}
 });
 $('f').addEventListener('submit',e=>{e.preventDefault();$('q').blur()});
-let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{limit=25;alt=false;view='find';render()},150)});
-$('clr').addEventListener('click',()=>{$('q').value='';sel.clear();alt=false;render()});
+let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{limit=25;alt=all=false;view='find';render()},150)});
+$('clr').addEventListener('click',()=>{$('q').value='';sel.clear();alt=all=false;limit=25;render()});
 $('t-find').addEventListener('click',()=>{view='find';history.replaceState(null,'','./');render();scrollTo({top:0})});
 $('t-watched').addEventListener('click',()=>{view='watched';history.replaceState(null,'','#watched');render();scrollTo({top:0})});
 if(location.hash==='#watched')view='watched';
