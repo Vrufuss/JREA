@@ -35,10 +35,6 @@ h3{font:var(--h3);margin:24px 0 8px}
 .topic{text-align:start;border:0;min-height:64px;padding:10px 12px;position:relative}
 .topic strong{display:block;font:var(--h4)}
 .topic small{font-size:13px;color:var(--mut)}
-.topic.big{grid-column:1/-1}
-.subs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
-.sub{min-height:42px;border:0;padding:4px 11px;font-size:14px;font-weight:500;text-align:start}
-.sub small{font-size:13px;margin-inline-start:6px}
 .ep{position:relative;padding:14px;margin:0 0 14px;display:grid;grid-template-columns:78px minmax(0,1fr);gap:0 14px}
 .num{font-size:13px;color:var(--mut);font-weight:600}
 .guest{font:var(--guest);margin:2px 0 3px;overflow-wrap:break-word}
@@ -69,9 +65,6 @@ nav button[aria-current=page]{opacity:1;color:var(--navhot)}
 nav svg{display:block}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .topic{background:var(--paper);border-radius:14px}
-.topic.big{background:#f1f59a;color:#0b2a2f;min-height:76px}.topic.big strong{font:400 23px/1.15 "Bowlby One",sans-serif}.topic.big small{color:#2f4a45}
-.sub{background:none;border:1.5px solid #f1f59a99;border-radius:21px}
-.sub small{color:#f1f59a}
 .ep{background:var(--paper);border-radius:18px}
 .bar i,.bar b{border-radius:5px}
 .row{background:none}

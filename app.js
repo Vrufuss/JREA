@@ -58,11 +58,14 @@ function chips(){
   $('subs').innerHTML=p?kids(p.id).sort((a,b)=>sel.has(b.id)-sel.has(a.id)).map(t=>chip(t)).join(''):'';
 }
 function home(){
-  const n=t=>{const c=hits(t);return c+' unwatched'};
-  const groups=[...new Set(tops().map(t=>t.group||'More topics'))];
-  return `<p class="note">${D.episodes.filter(e=>!e.status).length} episodes scored so far.</p>`+groups.map(g=>`<h3>${esc(g)}</h3><div class="topics">${tops().filter(t=>(t.group||'More topics')===g).map(t=>{
-    const k=kids(t.id);
-    return `<button class="topic${k.length?' big':''}" data-t="${esc(t.id)}"><strong>${esc(t.label)}</strong><small>${n(t)}</small></button>`+(k.length?`<div class="subs">${k.map(x=>`<button class="sub" data-t="${esc(x.id)}">${esc(x.label)}<small>${hits(x)}</small></button>`).join('')}</div>`:'')}).join('')}</div>`).join('');
+  const block=(t,label)=>`<button class="topic" data-t="${esc(t.id)}"><strong>${esc(label||t.label)}</strong><small>${hits(t)} unwatched</small></button>`;
+  const group=(name,blocks)=>blocks.length?`<h3>${esc(name)}</h3><div class="topics">${blocks.join('')}</div>`:'';
+  // A topic with subtopics gets a group of its own, laid out like every other group.
+  const parents=tops().filter(t=>kids(t.id).length),rest=tops().filter(t=>!kids(t.id).length);
+  const name=t=>t.group||'More topics';
+  return `<p class="note">${D.episodes.filter(e=>!e.status).length} episodes scored so far.</p>`
+    +parents.map(p=>group(p.label,[block(p,'All '+p.label.toLowerCase()),...kids(p.id).map(t=>block(t))])).join('')
+    +[...new Set(rest.map(name))].map(g=>group(g,rest.filter(t=>name(t)===g).map(t=>block(t)))).join('');
 }
 function saucer(off){
   const [body,under,glow]=off?['#56807f','#3b6365','#7da09d']:['#d5e3da','#7fa39d','#ff7d55'];
