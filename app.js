@@ -30,7 +30,7 @@ const get=n=>by[n]||{n:+n,guest:'Episode '+n,topics:{},status:'missing'};
 const kids=id=>D.topics.filter(t=>t.parent===id);
 const tops=()=>D.topics.filter(t=>!t.parent);
 const hits=t=>D.episodes.filter(e=>!away(e.n)&&(e.topics[t.id]||0)>=floor(t)).length;
-const floor=t=>t?.parent?2:3; // subcategories are narrower, so a smaller share still counts
+const floor=t=>t?.min||(t?.parent?2:3); // subcategories are narrower, so a smaller share still counts, and a very narrow topic sets its own `min`
 // "#911", "ep 911" and "episode 911" always mean the episode; a bare "911" is a topic first.
 function numberSearch(raw){
   const m=/^((?:(?:the )?(?:joe rogan(?: experience)?|jre|episode|ep|number|no)(?![a-z])[.:]?\s*)*#?)\s*0*(\d+)$/i.exec(raw);
@@ -104,7 +104,7 @@ function episodePage(e){
    <h3>Rundown</h3>
    ${run?`<ol class="run">${run.map(([a,b])=>`<li><strong>${esc(a)}</strong>${esc(b)}</li>`).join('')}</ol>`:`<p class="note">${runsFailed?'The rundown could not be downloaded. Check your connection.':'Loading the rundown…'}</p>`}
    <h3>How much is about each topic</h3>
-   <div class="bars">${Object.entries(e.topics).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1]).map(([t,p])=>bar(t,p)).join('')}</div>
+   <div class="bars">${Object.entries(e.topics).filter(x=>x[1]>=(T[x[0]]?.min||3)).sort((a,b)=>b[1]-a[1]).map(([t,p])=>bar(t,p)).join('')}</div>
    <p class="note">Topics overlap, so these can add up to more than 100%.</p>
   </article>`;
 }
@@ -227,7 +227,8 @@ function render(){
   const loading=found&&textState!=='ready'?`<p class="note">${textState==='loading'?'Still loading, so more matches may appear.':'Part of the search could not be downloaded, so some matches may be missing.'}</p>`:'';
   const other=topic?`<button class="alt" data-alt>${asTopic?`Search for the words “${esc(q)}” instead`:`See the topic ${esc(T[topic].label)} instead`}</button>`:'';
   if(on.length){
-    let rows=D.episodes.map(e=>[+e.n,on.reduce((s,t)=>s+(e.topics[t]||0),0)]).filter(x=>x[1]>=Math.min(...on.map(t=>floor(T[t])))).sort((a,b)=>b[1]-a[1]);
+    const least=Math.max(...on.map(t=>floor(T[t])));
+    let rows=D.episodes.map(e=>[+e.n,on.reduce((s,t)=>s+(e.topics[t]||0),0),on.some(t=>(e.topics[t]||0)>=floor(T[t]))]).filter(x=>x[2]||x[1]>=least).sort((a,b)=>b[1]-a[1]);
     let title=on.map(t=>T[t]?.label||t).join(' + ');
     if(found){const has=new Set([...found.guest,...found.main,...found.brief].map(x=>x[0]));rows=rows.filter(x=>has.has(x[0]));title+=` · “${q}”`}
     m.innerHTML=h+`<h2 class="lead">${esc(title)}</h2>${word&&defs[stem(word)]&&stem(word)!==stem(title)?`<p class="def"><strong>${esc(word)}:</strong> ${esc(defs[stem(word)])}</p>`:about(word||q)}`

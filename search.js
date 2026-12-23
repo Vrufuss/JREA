@@ -69,6 +69,7 @@ const NAMES={
   'hidden-history':'hidden history|suppressed history|suppressed technology',
   'media-manipulation':'media manipulation',
   'book-of-enoch':'enoch',
+  'ark-of-the-covenant':'lost ark|arc of the covenant',
   'ancient-civilisations':'ancient civilisations|lost civilisations|ancient history',
   paranormal:'paranormal|supernatural|cryptids',
   religion:'religion',
