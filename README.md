@@ -38,6 +38,7 @@ Commit everything the script changes. It updates the version stamps that tell in
 | `data/details.json` | Keywords and section summaries for search, loaded in the background |
 | `data/keywords.json` | Keywords for each episode, main ones first. The card shows six, the episode page all of them |
 | `data/rundowns.json` | `episodes`: what each episode covers, in order. `lists`: hand-checked results for a few keywords |
+| `data/definitions.json` | A one-line meaning for each keyword that needs one, by its lower-case singular form (`stem` in `app.js`) |
 | `tools/build.mjs` | Splits the dataset and stamps versions |
 
 This is an unofficial fan project and is not connected to the Joe Rogan Experience.

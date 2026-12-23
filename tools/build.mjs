@@ -43,7 +43,7 @@ const rundowns = JSON.parse(read('data/rundowns.json')).episodes;
 const bare = scored.filter(({ n }) => !keywords[n] || !rundowns[n]).map(({ n }) => n);
 if (bare.length) console.warn(`No keywords or rundown for: ${bare.join(', ')}`);
 
-stamp('index.html', /(<meta name="data-version" content=")[^"]*(")/, hash(['data/core.json', 'data/details.json', 'data/keywords.json', 'data/rundowns.json']));
+stamp('index.html', /(<meta name="data-version" content=")[^"]*(")/, hash(['data/core.json', 'data/details.json', 'data/keywords.json', 'data/rundowns.json', 'data/definitions.json']));
 const shell = [...read('sw.js').toString().match(/const SHELL = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)]
   .map(match => (match[1] === './' ? 'index.html' : match[1]));
 stamp('sw.js', /(const VERSION = ')[^']*(')/, hash(shell));

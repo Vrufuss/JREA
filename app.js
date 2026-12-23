@@ -2,7 +2,8 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D={topics:[],episodes:[]},T={},sel=new Set(),view='find',limit=25,watched={},alt=false,details='loading',by={},max=0,from=0,opened=new Set();
 // The episode page and keyword results sit on a trail, so Back returns to the exact screen and scroll position.
-let kws={},runs=null,runsFailed=false,ep=0,kw=null,trail=[];
+// `word` is a tapped keyword that opened a topic, kept so its definition can be shown there.
+let kws={},defs={},runs=null,runsFailed=false,ep=0,kw=null,word='',trail=[];
 const LS='jre-watched-v1';
 try{watched=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(watched))}catch(e){toast('Could not save on this phone. Storage may be full.')}};
@@ -158,19 +159,19 @@ function backup(){
 }
 const BACK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
 function go(change){
-  trail.push({view,ep,kw,q:$('q').value,sel:[...sel],alt,limit,y:scrollY});
+  trail.push({view,ep,kw,word,q:$('q').value,sel:[...sel],alt,limit,y:scrollY});
   change();render();scrollTo(0,0);
   try{history.pushState({depth:trail.length},'')}catch(e){}
 }
 function back(){
   const s=trail.pop();if(!s)return;
-  ({view,ep,kw,alt,limit}=s);sel=new Set(s.sel);$('q').value=s.q;render();scrollTo(0,s.y);
+  ({view,ep,kw,word,alt,limit}=s);sel=new Set(s.sel);$('q').value=s.q;render();scrollTo(0,s.y);
 }
 // The Back button moves first and the history follows, so a swipe back and a tap end up the same.
 function tapBack(){back();try{history.back()}catch(e){}}
 history.scrollRestoration='manual'; // back() restores the position itself
 addEventListener('popstate',e=>{const d=e.state?.depth||0;while(trail.length>d)back()});
-function leaveTrail(){ep=0;kw=null;trail=[]}
+function leaveTrail(){ep=0;kw=null;word='';trail=[]}
 // Keywords and rundowns are compared without case, plurals or British and American spelling differences.
 const stem=s=>norm(s).replace(/^the /,'').replace(/is(ations?|es?|ed|ing)\b/g,'iz$1').replace(/\bageing\b/g,'aging').replace(/\b(\w{2,}[^s\W])s\b/g,'$1');
 // A few keywords are simply another name for a topic, which has better numbers behind it.
@@ -209,10 +210,12 @@ function keywordEpisodes(k){
   const eps=Object.keys(score).sort((a,b)=>score[b]-score[a]||b-a).map(Number);
   return runs?found[s]=eps:eps;
 }
+// Everyday words and obscure names have no definition, and then nothing is shown.
+const about=k=>{const d=defs[stem(k)];return d?`<p class="def">${esc(d)}</p>`:''};
 function openKeyword(k,n){
   const topic=topicFor(k);
   go(()=>{ep=0;view='find';alt=false;limit=25;sel.clear();
-    if(topic){kw=null;$('q').value='';sel.add(topic)}else{kw={t:k,n};$('q').value=k}});
+    if(topic){kw=null;word=k;$('q').value='';sel.add(topic)}else{kw={t:k,n};word='';$('q').value=k}});
 }
 function render(){
   document.body.classList.toggle('on-page',!!ep);
@@ -233,7 +236,7 @@ function render(){
   if(view==='all'){m.innerHTML=h+allEpisodes();return}
   if(kw){
     const eps=keywordEpisodes(kw.t).filter(n=>n!==kw.n&&!watched[n]).map(get);
-    m.innerHTML=h+`<h2 class="lead">${esc(kw.t)}</h2><p class="note">${eps.length?`${eps.length} other unwatched episode${eps.length===1?'':'s'} where this comes up, with the ones that cover it most first.`:'No other unwatched episode covers this.'}</p>`+(runs||runsFailed?'':'<p class="note">Still loading rundowns, so more matches may appear.</p>')+eps.slice(0,limit).map(e=>card(e,[])).join('')+(eps.length>limit?'<button class="more" id="more">Show more</button>':'');
+    m.innerHTML=h+`<h2 class="lead">${esc(kw.t)}</h2>${about(kw.t)}<p class="note">${eps.length?`${eps.length} other unwatched episode${eps.length===1?'':'s'} where this comes up, with the ones that cover it most first.`:'No other unwatched episode covers this.'}</p>`+(runs||runsFailed?'':'<p class="note">Still loading rundowns, so more matches may appear.</p>')+eps.slice(0,limit).map(e=>card(e,[])).join('')+(eps.length>limit?'<button class="more" id="more">Show more</button>':'');
     return;
   }
   const num=numberSearch(q);
@@ -257,7 +260,7 @@ function render(){
     h+=home();
     m.innerHTML=h;return;
   }
-  h+=`<h2 class="lead">${esc(title)}</h2><p class="note">${eps.length} unwatched episode${eps.length===1?'':'s'}, ${on.length?'ranked by how much of the conversation is about it':'newest first, with guest matches on top'}.</p>`;
+  h+=`<h2 class="lead">${esc(title)}</h2>${word&&defs[stem(word)]&&stem(word)!==stem(title)?`<p class="def"><strong>${esc(word)}:</strong> ${esc(defs[stem(word)])}</p>`:about(word||q)}<p class="note">${eps.length} unwatched episode${eps.length===1?'':'s'}, ${on.length?'ranked by how much of the conversation is about it':'newest first, with guest matches on top'}.</p>`;
   if(q&&!tm.length&&details!=='ready')h+=`<p class="note">${details==='loading'?'Still loading episode details, so more matches may appear.':'Episode details could not be downloaded, so this only searches guests, titles and summaries.'}</p>`;
   if(found.length)h+=`<button class="alt" data-alt>${tm.length?`Search episodes that mention “${esc(q)}” instead`:`See the topic ${esc(found.map(t=>t.label).join(' + '))} instead`}</button>`;
   h+=eps.length?eps.slice(0,limit).map(e=>card(e,on)).join(''):`<p class="empty">No unwatched episodes found for that yet.</p>`;
@@ -266,6 +269,7 @@ function render(){
 }
 function toggleTopic(id){
   if(kw){kw=null;$('q').value=''}
+  word='';
   const p=T[id]?.parent;
   if(sel.has(id)){sel.delete(id);if(p&&!kids(p).some(k=>sel.has(k.id)))sel.add(p)}
   else{sel.add(id);if(p)sel.delete(p);else kids(id).forEach(k=>sel.delete(k.id))}
@@ -362,6 +366,7 @@ async function load(){
     console.error(e);
     $('main').innerHTML='<p class="empty">Could not load the episode list. Check your connection.</p><button class="more" data-retry>Try again</button>';return;
   }
+  getData('definitions').then(d=>{defs=d;if(kw||word)render()}).catch(e=>console.warn(e));
   await loadRundowns();
   loadDetails();
 }

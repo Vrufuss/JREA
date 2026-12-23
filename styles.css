@@ -118,3 +118,5 @@ button,nav,.beam{-webkit-user-select:none;user-select:none}
 /* An episode opened in the All episodes list */
 .close{position:absolute;top:0;right:0;z-index:2;display:flex;align-items:center;gap:3px;min-height:44px;padding:0 14px;border:0;background:none;font-size:14px;font-weight:600;color:#f1f59a}
 .closable .num{padding-right:66px}
+/* What a tapped keyword means */
+.def{font-size:17px;line-height:1.4;margin:0 0 10px;padding-left:12px;border-left:3px solid #f1f59a}
