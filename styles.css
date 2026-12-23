@@ -45,12 +45,9 @@ h3{font:var(--h3);margin:24px 0 8px}
 .bar b{display:block;height:100%;background:var(--fill)}
 .bar.on b{background:var(--hot)}.bar.on{font-weight:700}
 .bar em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
-.in{grid-column:1/-1;font-size:14px;margin-top:6px}
-.in summary{min-height:40px;display:flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
-.in ul{margin:0 0 6px;padding-inline-start:1.2em}.in li{margin:3px 0}
 .acts{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}
 .acts>*{flex:1 1 auto;min-height:44px;display:grid;place-items:center;padding:0 8px;font:600 14px var(--body);text-decoration:none;color:var(--ink);background:none;border:var(--fieldline);border-radius:var(--rad);white-space:nowrap}
-.acts .yt{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
+.acts .play{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
 .acts .done{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .row{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:50px;padding:6px 12px;border:0;text-align:start;background:var(--paper);border-bottom:1px solid var(--track)}
 .row span{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
@@ -71,7 +68,7 @@ nav svg{display:block}
 .row .mma{border-radius:8px}
 .acts .done{background:#f1f59a;border-color:#f1f59a;color:#0b2a2f}
 .topics{margin-bottom:4px}
-.beam{grid-row:1/span 3;text-align:center}
+.beam{grid-row:1/span 4;text-align:center}
 .beam svg{display:block;width:100%}
 .beam b{display:block;font:400 20px/1.2 "Bowlby One",sans-serif;margin-top:4px}
 .beam b.t{font-size:13px;white-space:nowrap}
@@ -87,7 +84,9 @@ nav button{max-width:240px;height:54px}
 .tip button{border:0;background:none;color:#f1f59a;font-weight:600;min-height:44px;margin:-10px -6px -10px 0;padding:0 6px}
 .backup{border-top:1px solid var(--track);margin-top:24px;padding-top:16px}
 .backup div{display:flex;gap:8px}.backup .more{flex:1;margin:0}
-#toast{position:fixed;inset:auto 16px calc(env(safe-area-inset-bottom) + 72px);z-index:6;max-width:480px;margin:0 auto;background:#f1f59a;color:#0b2a2f;border:0;border-radius:12px;padding:0 16px;min-height:48px;font-weight:600;font-size:14px;text-align:center}
+#toast{position:fixed;inset:auto 16px calc(env(safe-area-inset-bottom) + 72px);z-index:6;max-width:480px;margin:0 auto;display:flex;align-items:center;gap:4px;background:#f1f59a;color:#0b2a2f;border-radius:12px;padding:2px 4px 2px 16px;min-height:48px;font-weight:600;font-size:14px;line-height:1.3}
+#toast span{flex:1}
+#toast button{flex:none;min-height:44px;padding:0 14px;border:0;background:none;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 button,nav,.beam{-webkit-user-select:none;user-select:none}
 @media(prefers-reduced-motion:no-preference){.ship{animation:bob 5s ease-in-out infinite alternate}@keyframes bob{to{transform:translate(5px,5px)}}}
 /* Cards with a rundown open the episode page wherever they are tapped; their own controls sit above that. */
@@ -118,5 +117,14 @@ button,nav,.beam{-webkit-user-select:none;user-select:none}
 /* An episode opened in the All episodes list */
 .close{position:absolute;top:0;right:0;z-index:2;display:flex;align-items:center;gap:3px;min-height:44px;padding:0 14px;border:0;background:none;font-size:14px;font-weight:600;color:#f1f59a}
 .closable .num{padding-right:66px}
+/* A choice of a few options, like the order of results */
+.pick{display:flex;margin:0 0 14px;padding:3px;background:var(--paper);border-radius:var(--rad)}
+.pick button{flex:1 1 auto;min-height:40px;padding:0 6px;border:0;border-radius:11px;background:none;color:var(--mut);font-size:14px;font-weight:600}
+.pick button[aria-pressed=true]{background:#f1f59a;color:#0b2a2f}
+.alt.end{display:block;margin:4px auto 0;text-align:center}
+/* The part of a rundown that a search matched */
+.why{margin:4px 0 0;font-size:14px;line-height:1.35;color:var(--mut);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.why strong{display:block;color:var(--ink)}
+mark{background:none;color:#f1f59a}
 /* What a tapped keyword means */
 .def{font-size:17px;line-height:1.4;margin:0 0 10px;padding-left:12px;border-left:3px solid #f1f59a}
