@@ -1,10 +1,12 @@
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let D={topics:[],episodes:[]},T={},sel=new Set(),view='find',limit=25,watched={},alt=false,details='loading',by={},max=0,from=0,opened=new Set();
+// The episode page and keyword results sit on a trail, so Back returns to the exact screen and scroll position.
+let kws={},runs=null,runsFailed=false,ep=0,kw=null,trail=[];
 const LS='jre-watched-v1';
 try{watched=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(watched))}catch(e){toast('Could not save on this phone. Storage may be full.')}};
-const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 const dur=m=>m?(m>=60?Math.floor(m/60)+' h '+(m%60?m%60+' min':''):m+' min').trim():'';
 const fmtDate=d=>{if(!d)return'';const [y,m]=d.split('-');return new Date(+y,+m-1,1).toLocaleDateString(undefined,{month:'short',year:'numeric'})};
 const safe=u=>/^https:\/\//.test(u||'')?u:'';
@@ -34,7 +36,7 @@ function topicMatches(q){
   return[...D.topics.filter(t=>(' '+norm(t.label)).includes(' '+q)),...D.topics.filter(t=>names(t).some(a=>a.startsWith(q)))].slice(0,1);
 }
 // Searchable text is normalised once per episode, because doing it on every keystroke is slow on a phone.
-const hay=e=>e.h??=norm([e.guest,e.title,e.summary,...(e.keywords||[]),...(e.sections||[])].join(' '));
+const hay=e=>e.h??=norm([e.guest,e.title,e.summary,...(e.keywords||[]),...(e.sections||[]),...(kws[e.n]||[])].join(' '));
 const isGuest=q=>q.length>2&&D.episodes.some(e=>hasWords(e.g,q));
 // "#911" always means the episode; a bare "911" is a topic first.
 function numberSearch(raw){
@@ -87,22 +89,46 @@ function beam(e,score){
   }
   return `<div class="beam"><svg viewBox="0 0 78 82" aria-hidden="true">${art}</svg><b${e.status||score==null?' class="t"':''}>${esc(label)}</b></div>`;
 }
+const MAIN=6; // keywords shown on a card; the episode page shows them all
+const words=(e,list)=>`<div class="kws">${list.map((k,i)=>`<button class="kw" data-kw="${i}" data-n="${esc(e.n)}">${esc(k)}</button>`).join('')}</div>`;
+const bar=(t,p,on)=>`<div class="bar${on?' on':''}"><span>${esc(T[t]?.label||t)}</span><i><b style="width:${Math.min(100,+p||0)}%"></b></i><em>${Math.round(+p||0)}%</em></div>`;
+const numLine=e=>`<div class="num">${['#'+esc(e.n),esc(fmtDate(e.date)),esc(dur(e.duration_min))].filter(Boolean).join(' · ')}</div>`;
+function acts(e){
+  const yt=safe(e.youtube)||'https://www.youtube.com/results?search_query='+encodeURIComponent('Joe Rogan Experience #'+e.n);
+  const sp=safe(e.spotify)||'https://open.spotify.com/search/'+encodeURIComponent('Joe Rogan Experience #'+e.n);
+  const w=!!watched[e.n];
+  return `<div class="acts"><a class="yt" href="${esc(yt)}" target="_blank" rel="noopener">YouTube</a><a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><button data-w="${esc(e.n)}" class="${w?'done':''}" aria-pressed="${w}">${w?'Watched ✓':'Mark watched'}</button></div>`;
+}
+function episodePage(e){
+  const run=runs?.episodes[e.n];
+  return `<article class="page">
+   ${numLine(e)}
+   <h2>${esc(e.guest||e.title)}</h2>
+   <p>${esc(e.summary)}</p>
+   ${acts(e)}
+   <h3>Keywords</h3>
+   ${words(e,kws[e.n])}
+   <h3>Rundown</h3>
+   ${run?`<ol class="run">${run.map(([a,b])=>`<li><strong>${esc(a)}</strong>${esc(b)}</li>`).join('')}</ol>`:`<p class="note">${runsFailed?'The rundown could not be downloaded. Check your connection.':'Loading the rundown…'}</p>`}
+   <h3>How much is about each topic</h3>
+   <div class="bars">${Object.entries(e.topics).filter(x=>x[1]>=3).sort((a,b)=>b[1]-a[1]).map(([t,p])=>bar(t,p)).join('')}</div>
+   <p class="note">Topics overlap, so these can add up to more than 100%.</p>
+  </article>`;
+}
 function card(e,on){
   const score=on.length?on.reduce((s,t)=>s+(e.topics[t]||0),0):null;
   const rank=t=>on.includes(t)?2:on.includes(T[t]?.parent)?1:0;
   const top=Object.entries(e.topics).sort((a,b)=>(rank(b[0])-rank(a[0]))||b[1]-a[1]).slice(0,4);
-  const yt=safe(e.youtube)||'https://www.youtube.com/results?search_query='+encodeURIComponent('Joe Rogan Experience #'+e.n);
-  const sp=safe(e.spotify)||'https://open.spotify.com/search/'+encodeURIComponent('Joe Rogan Experience #'+e.n);
-  const w=!!watched[e.n];
-  return `<article class="ep">
+  const r=kws[e.n];
+  return `<article class="ep${r?' rich':''}">
    ${beam(e,score)}
-   <div class="num">${['#'+esc(e.n),esc(fmtDate(e.date)),esc(dur(e.duration_min))].filter(Boolean).join(' · ')}</div>
-   <h2 class="guest">${esc(e.guest||e.title)}</h2>
+   ${numLine(e)}
+   <h2 class="guest">${r?`<button data-ep="${esc(e.n)}">${esc(e.guest||e.title)}</button>`:esc(e.guest||e.title)}</h2>
    ${e.status?`<p class="flag">${esc((STATUS[e.status]||STATUS.missing).text)}</p>`:''}
-   ${e.summary?`<p class="sum">${esc(e.summary)}</p>`:''}
-   ${top.length?`<div class="bars">${top.map(([t,p])=>`<div class="bar${on.includes(t)?' on':''}"><span>${esc(T[t]?.label||t)}</span><i><b style="width:${Math.min(100,+p||0)}%"></b></i><em>${Math.round(+p||0)}%</em></div>`).join('')}</div>`:''}
-   ${e.sections?.length?`<details class="in"><summary>Inside this episode</summary><ul>${e.sections.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
-   ${e.status==='unreleased'?'':`<div class="acts"><a class="yt" href="${esc(yt)}" target="_blank" rel="noopener">YouTube</a><a href="${esc(sp)}" target="_blank" rel="noopener">Spotify</a><button data-w="${esc(e.n)}" class="${w?'done':''}" aria-pressed="${w}">${w?'Watched ✓':'Mark watched'}</button></div>`}
+   ${r?words(e,r.slice(0,MAIN)):e.summary?`<p class="sum">${esc(e.summary)}</p>`:''}
+   ${top.length?`<div class="bars">${top.map(([t,p])=>bar(t,p,on.includes(t))).join('')}</div>`:''}
+   ${r?'<div class="open" aria-hidden="true">See the rundown<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 5 7 7-7 7"/></svg></div>':e.sections?.length?`<details class="in"><summary>Inside this episode</summary><ul>${e.sections.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
+   ${e.status==='unreleased'?'':acts(e)}
   </article>`;
 }
 function row(n){
@@ -129,19 +155,86 @@ function tip(){
 function backup(){
   return `<section class="backup"><p class="note">Your watched list is stored only on this phone. Save a backup before you delete the app or change phones.</p><div>${Object.keys(watched).length?'<button class="more" data-export>Back up</button>':''}<button class="more" data-import>Restore</button></div></section>`;
 }
+const BACK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>';
+function go(change){
+  trail.push({view,ep,kw,q:$('q').value,sel:[...sel],alt,limit,y:scrollY});
+  change();render();scrollTo(0,0);
+  try{history.pushState({depth:trail.length},'')}catch(e){}
+}
+function back(){
+  const s=trail.pop();if(!s)return;
+  ({view,ep,kw,alt,limit}=s);sel=new Set(s.sel);$('q').value=s.q;render();scrollTo(0,s.y);
+}
+// The Back button moves first and the history follows, so a swipe back and a tap end up the same.
+function tapBack(){back();try{history.back()}catch(e){}}
+history.scrollRestoration='manual'; // back() restores the position itself
+addEventListener('popstate',e=>{const d=e.state?.depth||0;while(trail.length>d)back()});
+function leaveTrail(){ep=0;kw=null;trail=[]}
+// Keywords and rundowns are compared without case, plurals or British and American spelling differences.
+const stem=s=>norm(s).replace(/^the /,'').replace(/is(ations?|es?|ed|ing)\b/g,'iz$1').replace(/\bageing\b/g,'aging').replace(/\b(\w{2,}[^s\W])s\b/g,'$1');
+// A few keywords are simply another name for a topic, which has better numbers behind it.
+const SAME={ufo:'aliens-ufos',alien:'aliens-ufos','artificial intelligence':'ai','mixed martial arts':'mma','stand up comedy':'comedy','standup comedy':'comedy','stand up':'comedy',cannabi:'drugs-addiction',marijuana:'drugs-addiction',weed:'drugs-addiction','covid 19':'covid','ancient civilization':'ancient-civilisations','lost civilization':'ancient-civilisations','moon landing':'moon-landing',enoch:'book-of-enoch'};
+const topicFor=k=>{const s=stem(k);return D.topics.find(t=>stem(t.label)===s||t.id===SAME[s])?.id};
+// These words mean too many things to look for in the rundowns ("lead", "race"), so only episodes with the same keyword count.
+const VAGUE=new Set(`2012 300 aid alone als android apple argo ark avatar badland bar barney billboard blade blue bombshell book
+border bossy bowie bridge bumping burn business businesse cable cameo carnival carrie chad challenger
+character chi children chip clinch clinton columbia columbu community competition copenhagen cover crack
+crawford cream cue cutie dalla danger dating death density desert dexter dig dominion doom drag dune eagle ebi
+emerson escape failure fall family fan felix ferguson fight fighting fine flore frozen gab georgia gi gin
+glory goop gray greasing guard hack hail hamilton hash hawk health height hell him hulu icaru ice iceman
+identity izzy jackass jaw jewel job joker judging justified kick kid kingdom kramer lance lead legit leonard
+leverage local lost louie love magic management map mar mason meaning media mercury met meta mind mob molly
+monopoly mose mustang nas nemesi nirvana noah nova opener orion outing paddle pain paul period pink play
+plunder pool possum practice pride prince privilege progress prometheu punisher purpose quake queen race
+rampage rating reaction reactor reading recovery regulation rescue reservation resistance restoration retreat
+revolution roar rocky root rt rumble salt shadow shame showtime signal silo singer snap space speeding sphere
+spirit splice sport staking stalling stargate statu stem stimulu strikeforce striking stroke subway success
+survivor suspension tapping technology ted testing threat thriller titan tool tor trade training translation
+troy truth turkey twilight uncharted undeniable undercover unplugged van venice weed x`.split(/\s+/));
+let found={},lines,named;
+function keywordEpisodes(k){
+  const s=stem(k);if(found[s])return found[s];
+  const list=runs?.lists[s];if(list)return found[s]=list;
+  lines??=runs&&Object.fromEntries(Object.entries(runs.episodes).map(([n,run])=>[n,run.map(x=>' '+stem(x.join(' . '))+' ')]));
+  // Which episodes have each keyword, and how far down their list it sits.
+  if(!named){named={};for(const [n,list] of Object.entries(kws))list.forEach((x,i)=>{(named[stem(x)]??={})[n]??=i})}
+  const score=Object.fromEntries(Object.entries(named[s]||{}).map(([n,i])=>[n,.5-i/50]));
+  if(!VAGUE.has(s))for(const n in lines){
+    const share=lines[n].filter(x=>x.includes(' '+s+' ')).length/lines[n].length;
+    if(share)score[n]=(score[n]||0)+share;
+  }
+  // An episode with that very person as the guest comes first.
+  if(s.includes(' '))for(const e of D.episodes)if(kws[e.n]&&hasWords(stem(e.guest),s))score[e.n]=2;
+  const eps=Object.keys(score).sort((a,b)=>score[b]-score[a]||b-a).map(Number);
+  return runs?found[s]=eps:eps;
+}
+function openKeyword(k,n){
+  const topic=topicFor(k);
+  go(()=>{ep=0;view='find';alt=false;limit=25;sel.clear();
+    if(topic){kw=null;$('q').value='';sel.add(topic)}else{kw={t:k,n};$('q').value=k}});
+}
 function render(){
+  document.body.classList.toggle('on-page',!!ep);
   $('wc').textContent=Object.keys(watched).length?'('+Object.keys(watched).length+')':'';
   for(const v of['find','all','watched'])view===v?$('t-'+v).setAttribute('aria-current','page'):$('t-'+v).removeAttribute('aria-current');
   view==='all'?rangeChips():chips();
   const q=$('q').value.trim();$('clr').hidden=view!=='find'||(!q&&!sel.size);
-  $('hero').hidden=view!=='find'||!!q||!!sel.size;
-  const m=$('main');let h=tip();
+  $('hero').hidden=!!ep||view!=='find'||!!q||!!sel.size;
+  const m=$('main');
+  if(ep){m.innerHTML=`<div class="backbar"><button data-back>${BACK}Back</button></div>`+episodePage(get(ep));return}
+  let h=tip();
+  const prev=trail.at(-1)?.ep;if(prev&&view==='find')h+=`<button class="alt to" data-back>${BACK}${esc(get(prev).guest)} #${prev}</button>`;
   if(view==='watched'){
     const ws=Object.keys(watched).map(get).sort((a,b)=>(watched[b.n].at||0)-(watched[a.n].at||0));
     h+=`<h2 class="lead">Watched</h2>`+(ws.length?ws.map(e=>card(e,[...sel])).join(''):'<p class="empty">Nothing ticked yet. Tap “Mark watched” on an episode and it moves here.</p>')+backup();
     m.innerHTML=h;return;
   }
   if(view==='all'){m.innerHTML=h+allEpisodes();return}
+  if(kw){
+    const eps=keywordEpisodes(kw.t).filter(n=>n!==kw.n&&!watched[n]).map(get);
+    m.innerHTML=h+`<h2 class="lead">${esc(kw.t)}</h2><p class="note">${eps.length?`${eps.length} other unwatched episode${eps.length===1?'':'s'} where this comes up, with the ones that cover it most first.`:'No other unwatched episode covers this.'}</p>`+(runs||runsFailed?'':'<p class="note">Still loading rundowns, so more matches may appear.</p>')+eps.slice(0,limit).map(e=>card(e,[])).join('')+(eps.length>limit?'<button class="more" id="more">Show more</button>':'');
+    return;
+  }
   const num=numberSearch(q);
   if(num){m.innerHTML=h+`<h2 class="lead">Episode #${num}</h2>`+card(get(num),[...sel]);return}
   let on=[...sel];const found=q?topicMatches(q):[],nq=norm(q);
@@ -171,6 +264,7 @@ function render(){
   m.innerHTML=h;
 }
 function toggleTopic(id){
+  if(kw){kw=null;$('q').value=''}
   const p=T[id]?.parent;
   if(sel.has(id)){sel.delete(id);if(p&&!kids(p).some(k=>sel.has(k.id)))sel.add(p)}
   else{sel.add(id);if(p)sel.delete(p);else kids(id).forEach(k=>sel.delete(k.id))}
@@ -182,10 +276,13 @@ function toggleWatched(n){
   saveLocal();render();
 }
 document.addEventListener('click',e=>{
+  if(e.target.closest('[data-back]'))return tapBack();
+  const p=e.target.closest('[data-ep]');if(p)return go(()=>{ep=+p.dataset.ep});
+  const k=e.target.closest('[data-kw]');if(k)return openKeyword(kws[k.dataset.n][k.dataset.kw],+k.dataset.n);
   const o=e.target.closest('[data-open]');if(o){opened.add(+o.dataset.open);return render()}
   const f=e.target.closest('[data-from]');if(f){from=+f.dataset.from;opened.clear();render();return scrollTo({top:0})}
   const t=e.target.closest('[data-t]');if(t)return toggleTopic(t.dataset.t);
-  if(e.target.closest('[data-home]')){$('q').value='';sel.clear();alt=false;view='find';render();return scrollTo({top:0})}
+  if(e.target.closest('[data-home]')){leaveTrail();$('q').value='';sel.clear();alt=false;view='find';render();return scrollTo({top:0})}
   if(e.target.closest('[data-alt]')){alt=!alt;limit=25;return render()}
   const w=e.target.closest('[data-w]');if(w)return toggleWatched(w.dataset.w);
   if(e.target.closest('[data-tip]')){try{localStorage.setItem(TIP,'1')}catch(e){}return render()}
@@ -195,13 +292,13 @@ document.addEventListener('click',e=>{
   if(e.target.id==='more'){limit+=25;render()}
 });
 $('f').addEventListener('submit',e=>{e.preventDefault();$('q').blur()});
-let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{limit=25;alt=false;view='find';render()},150)});
-$('clr').addEventListener('click',()=>{$('q').value='';sel.clear();alt=false;render()});
+let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{leaveTrail();limit=25;alt=false;view='find';render()},150)});
+$('clr').addEventListener('click',()=>{leaveTrail();$('q').value='';sel.clear();alt=false;render()});
 // Tapping Discover while already there goes back to the topic list.
 $('t-find').addEventListener('click',()=>{if(view==='find'){$('q').value='';sel.clear();alt=false}show('find')});
 $('t-all').addEventListener('click',()=>show('all'));
 $('t-watched').addEventListener('click',()=>show('watched'));
-function show(v){view=v;history.replaceState(null,'',v==='find'?'./':'#'+v);render();scrollTo({top:0})}
+function show(v){leaveTrail();view=v;history.replaceState(null,'',v==='find'?'./':'#'+v);render();scrollTo({top:0})}
 if(['#all','#watched'].includes(location.hash))view=location.hash.slice(1);
 
 let toastTmr;
@@ -255,14 +352,21 @@ async function getData(name){
 async function load(){
   $('main').innerHTML='<p class="note">Loading episodes…</p>';
   try{
-    const d=await getData('core');
+    const [d,k]=await Promise.all([getData('core'),getData('keywords').catch(()=>({}))]);
+    kws=k;
     d.episodes.forEach(e=>{e.g=norm(e.guest);e.topics??={};by[e.n]=e;max=Math.max(max,+e.n)});
     D=d;from=max;T=Object.fromEntries(d.topics.map(t=>[t.id,t]));render();
   }catch(e){
     console.error(e);
     $('main').innerHTML='<p class="empty">Could not load the episode list. Check your connection.</p><button class="more" data-retry>Try again</button>';return;
   }
+  await loadRundowns();
   loadDetails();
+}
+async function loadRundowns(){
+  runsFailed=false;
+  try{runs=await getData('rundowns')}catch(e){console.error(e);runsFailed=true}
+  if(ep||kw)render();
 }
 async function loadDetails(){
   details='loading';
@@ -272,10 +376,10 @@ async function loadDetails(){
     details='ready';
   }catch(e){console.error(e);details='failed'}
   // The start screen shows none of this, so leave it alone there.
-  if(view!=='find'||sel.size||$('q').value.trim())render();
+  if(!ep&&!kw&&(view!=='find'||sel.size||$('q').value.trim()))render();
 }
 load();
-addEventListener('online',()=>{if(!D.episodes.length)load();else if(details==='failed')loadDetails()});
+addEventListener('online',()=>{if(!D.episodes.length)return load();if(runsFailed)loadRundowns();if(details==='failed')loadDetails()});
 
 if('serviceWorker'in navigator){
   let had=!!navigator.serviceWorker.controller;

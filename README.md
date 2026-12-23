@@ -26,6 +26,8 @@ After changing any app file, run `node tools/build.mjs`. To load a new scored da
 node tools/build.mjs path/to/data.json
 ```
 
+New episodes also need an entry in `data/keywords.json` and `data/rundowns.json`, which are written by hand; the script lists any that are missing.
+
 Commit everything the script changes. It updates the version stamps that tell installed phones there is something new.
 
 | Path | What it is |
@@ -34,6 +36,8 @@ Commit everything the script changes. It updates the version stamps that tell in
 | `sw.js` | Keeps the app available offline |
 | `data/core.json` | Episodes, topics and scores, loaded first |
 | `data/details.json` | Keywords and section summaries for search, loaded in the background |
+| `data/keywords.json` | Keywords for each episode, main ones first. The card shows six, the episode page all of them |
+| `data/rundowns.json` | `episodes`: what each episode covers, in order. `lists`: hand-checked results for a few keywords |
 | `tools/build.mjs` | Splits the dataset and stamps versions |
 
 This is an unofficial fan project and is not connected to the Joe Rogan Experience.
