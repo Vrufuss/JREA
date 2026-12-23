@@ -115,12 +115,13 @@ function episodePage(e){
    <p class="note">Topics overlap, so these can add up to more than 100%.</p>
   </article>`;
 }
-function card(e,on){
+function card(e,on,closable){
   const score=on.length?on.reduce((s,t)=>s+(e.topics[t]||0),0):null;
   const rank=t=>on.includes(t)?2:on.includes(T[t]?.parent)?1:0;
   const top=Object.entries(e.topics).sort((a,b)=>(rank(b[0])-rank(a[0]))||b[1]-a[1]).slice(0,4);
   const r=kws[e.n];
-  return `<article class="ep${r?' rich':''}">
+  return `<article class="ep${r?' rich':''}${closable?' closable':''}">
+   ${closable?`<button class="close" data-close="${esc(e.n)}" aria-label="Close episode ${esc(e.n)}">Close<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg></button>`:''}
    ${beam(e,score)}
    ${numLine(e)}
    <h2 class="guest">${r?`<button data-ep="${esc(e.n)}">${esc(e.guest||e.title)}</button>`:esc(e.guest||e.title)}</h2>
@@ -132,7 +133,7 @@ function card(e,on){
   </article>`;
 }
 function row(n){
-  const e=get(n);if(opened.has(n))return card(e,[]);
+  const e=get(n);if(opened.has(n))return card(e,[],true);
   const top=Object.entries(e.topics).sort((a,b)=>b[1]-a[1])[0];
   const mma=e.status==='mma';
   const side=watched[n]&&!mma?'Watched ✓':e.status?(STATUS[e.status]||STATUS.missing).tag:top?`${T[top[0]]?.label||top[0]} ${Math.round(top[1])}%`:'';
@@ -280,6 +281,7 @@ document.addEventListener('click',e=>{
   const p=e.target.closest('[data-ep]');if(p)return go(()=>{ep=+p.dataset.ep});
   const k=e.target.closest('[data-kw]');if(k)return openKeyword(kws[k.dataset.n][k.dataset.kw],+k.dataset.n);
   const o=e.target.closest('[data-open]');if(o){opened.add(+o.dataset.open);return render()}
+  const x=e.target.closest('[data-close]');if(x){opened.delete(+x.dataset.close);return render()}
   const f=e.target.closest('[data-from]');if(f){from=+f.dataset.from;opened.clear();render();return scrollTo({top:0})}
   const t=e.target.closest('[data-t]');if(t)return toggleTopic(t.dataset.t);
   if(e.target.closest('[data-home]')){leaveTrail();$('q').value='';sel.clear();alt=false;view='find';render();return scrollTo({top:0})}

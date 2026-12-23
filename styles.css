@@ -115,3 +115,6 @@ button,nav,.beam{-webkit-user-select:none;user-select:none}
 .run strong{display:block;font-size:17px;line-height:1.3;color:var(--ink)}
 .run li::before{content:"";position:absolute;left:3px;top:6px;width:10px;height:10px;border-radius:50%;background:#f1f59a}
 .run li:not(:last-child)::after{content:"";position:absolute;left:7px;top:20px;bottom:-4px;width:2px;background:var(--track)}
+/* An episode opened in the All episodes list */
+.close{position:absolute;top:0;right:0;z-index:2;display:flex;align-items:center;gap:3px;min-height:44px;padding:0 14px;border:0;background:none;font-size:14px;font-weight:600;color:#f1f59a}
+.closable .num{padding-right:66px}
